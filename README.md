@@ -13,7 +13,7 @@ Hazırlayan: Yalçın Gülşen (bireysel) · GitHub: [yalcingulsen](https://gith
 
 ## Kullanılan teknolojiler
 
-- Mobil: Flutter (Dart), Android
+- Mobil: Flutter (Dart), dio, go_router. Android ve Chrome (web)
 - Web API: ASP.NET Core (.NET 10), Swagger
 - Veritabanı: Microsoft SQL Server (geliştirmede LocalDB), Entity Framework Core 10 (code-first, migration)
 
@@ -92,21 +92,49 @@ Ekleme ve güncellemede veriler DTO sınıflarıyla alınır (`api/Dtos`) ve Dat
 
 ## Mobil uygulamayı çalıştırma
 
-Gereken: Flutter SDK (geliştirmede kullanılan sürüm: `3.47.8`), Android Studio ve bir Android emülatörü
+Gereken: Flutter SDK (geliştirmede kullanılan sürüm: `3.47.8`). Önce API çalışıyor olmalı.
 
 ```bash
 cd mobile
 flutter pub get
-flutter run
+flutter run -d chrome
 ```
+
+Android emülatöründe çalıştırmak için `flutter run` yeterli.
+
+Kullanılan paketler: `dio` (API istekleri), `go_router` (ekranlar arası geçiş).
 
 ### API adresinin ayarlanması
 
-Android emülatörü bilgisayardaki API'ye `localhost` yerine `10.0.2.2` adresiyle ulaşır. API adresi, mobil uygulamaya API bağlantısı eklendiğinde (4. hafta) tek bir ayar dosyasından değiştirilebilecek: `http://10.0.2.2:5000`
+API adresi tek dosyada: `mobile/lib/ayarlar/api_ayarlari.dart`
+
+- Chrome'da: `http://localhost:5000`
+- Android emülatöründe: `http://10.0.2.2:5000` (emülatör bilgisayara bu adresle ulaşır)
+
+Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Chrome'dan gelen istekler için API'de CORS açıktır (sadece geliştirme ortamında).
+
+### Mobil klasör yapısı
+
+| Klasör | İçerik |
+|---|---|
+| `lib/ayarlar` | API adresi |
+| `lib/modeller` | Berber, CalismaSaati, Hizmet sınıfları (JSON'dan okuma) |
+| `lib/servisler` | `ApiServisi`: dio ile API'ye istek atan tek sınıf |
+| `lib/yonlendirme` | go_router ile ekran adresleri |
+| `lib/ekranlar` | Karşılama, berber listesi, berber detayı |
+| `lib/bilesenler` | Ortak parçalar (hata kutusu) |
+
+### Ekranlar ve adresleri
+
+| Adres | Ekran |
+|---|---|
+| `/` | Karşılama |
+| `/berberler` | Aktif berberlerin listesi (`GET /api/Berberler`) |
+| `/berberler/{id}` | Berber detayı, çalışma saatleri ve hizmetler (`GET /api/Berberler/{id}`, `GET /api/Hizmetler`) |
 
 ## Haftalık ilerleme
 
 - [x] 1. hafta: Depo yapısı, Flutter karşılama ekranı, Web API iskeleti ve Swagger
 - [x] 2. hafta: Veritabanı tasarımı, EF Core varlık sınıfları ve ilişkiler, ilk migration, örnek veriler, user-secrets
 - [x] 3. hafta: Berber ve Hizmet için tam CRUD, DTO ve veri doğrulama
-- [ ] 4. hafta: Flutter klasör yapısı, model sınıfları, API servis katmanı (dio), go_router, berber listesi ve detay ekranları
+- [x] 4. hafta: Flutter klasör yapısı, model sınıfları, API servis katmanı (dio), go_router, berber listesi ve detay ekranları

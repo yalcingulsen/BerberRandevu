@@ -10,6 +10,14 @@ var baglantiDizesi = builder.Configuration.GetConnectionString("BerberDb")
 builder.Services.AddDbContext<BerberDbContext>(options =>
     options.UseSqlServer(baglantiDizesi));
 
+// Flutter uygulaması Chrome'da çalışırken farklı bir adresten (localhost:xxxxx) istek atar.
+// Tarayıcı buna izin versin diye CORS açıyoruz (sadece geliştirme ortamında kullanılıyor).
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Gelistirme", policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -20,6 +28,7 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+    app.UseCors("Gelistirme");
 }
 
 app.UseAuthorization();
