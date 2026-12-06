@@ -13,8 +13,8 @@ Hazırlayan: Yalçın Gülşen (bireysel) · GitHub: [yalcingulsen](https://gith
 
 ## Kullanılan teknolojiler
 
-- Mobil: Flutter (Dart), dio, go_router. Android ve Chrome (web)
-- Web API: ASP.NET Core (.NET 10), Swagger
+- Mobil: Flutter (Dart), dio, go_router, flutter_secure_storage. Android ve Chrome (web)
+- Web API: ASP.NET Core (.NET 10), Swagger, JWT (Microsoft.AspNetCore.Authentication.JwtBearer)
 - Veritabanı: Microsoft SQL Server (geliştirmede LocalDB), Entity Framework Core 10 (code-first, migration)
 
 ## Veritabanı tabloları
@@ -49,7 +49,16 @@ dotnet user-secrets set "ConnectionStrings:BerberDb" "Server=(localdb)\MSSQLLoca
 
 SQL Server Express kullanılıyorsa `Server=(localdb)\MSSQLLocalDB` yerine `Server=.\SQLEXPRESS` yazılır.
 
-3. Migration'ları veritabanına uygula (tablolar ve örnek veriler oluşur):
+3. JWT anahtarını ve Admin şifresini ayarla (bunlar da depoya konmaz):
+
+```bash
+dotnet user-secrets set "Jwt:Anahtar" "<en az 32 karakterlik rastgele bir metin>"
+dotnet user-secrets set "Admin:Sifre" "<admin şifresi>"
+```
+
+API ilk açıldığında veritabanında hiç Admin yoksa `admin@berberrandevu.com` e-postasıyla, bu şifreyle bir Admin kullanıcısı oluşturur.
+
+4. Migration'ları veritabanına uygula (tablolar ve örnek veriler oluşur):
 
 ```bash
 dotnet ef database update
@@ -80,6 +89,10 @@ Veritabanı kontrolü: `GET /api/Saglik/veritabani` her tablodaki kayıt sayıs�
 | POST | `/api/Hizmetler` | Hizmet ekler (aynı adla ikinci hizmet eklenemez) |
 | PUT | `/api/Hizmetler/{id}` | Hizmeti günceller |
 | DELETE | `/api/Hizmetler/{id}` | Hizmeti siler (randevuda kullanıldıysa 409 döner) |
+| POST | `/api/Auth/kayit` | Yeni kullanıcı kaydı (her zaman Müşteri rolüyle), token döner |
+| POST | `/api/Auth/giris` | E-posta ve şifreyle giriş, token döner |
+| GET | `/api/Auth/ben` | Token sahibinin bilgileri (giriş gerekli) |
+| GET | `/api/Kullanicilar` | Tüm kullanıcılar (sadece Admin) |
 | GET | `/api/Saglik` | API çalışıyor mu |
 | GET | `/api/Saglik/veritabani` | Veritabanı bağlantısı ve kayıt sayıları |
 
@@ -89,6 +102,13 @@ Ekleme ve güncellemede veriler DTO sınıflarıyla alınır (`api/Dtos`) ve Dat
 
 - Berber: ad soyad zorunlu (3-100 karakter), telefon `0555 111 22 33` biçiminde, fotoğraf adresi geçerli bir bağlantı
 - Hizmet: ad zorunlu (2-100 karakter), süre 5-240 dakika, fiyat 1-10000 TL
+
+### Giriş, JWT ve roller
+
+- Şifreler veritabanında düz yazı olarak değil, ASP.NET Core'un `PasswordHasher` sınıfıyla hash'lenmiş olarak saklanır.
+- Giriş ve kayıttan sonra API 7 gün geçerli bir JWT döner. İçinde kullanıcı id'si, adı, e-postası ve rolü vardır.
+- Korunan uç noktalara istek atarken başlığa `Authorization: Bearer <token>` eklenir. Token yoksa `401`, rol yetmiyorsa `403` döner.
+- İki rol var: `Musteri` (kayıt olan herkes) ve `Admin` (açılışta user-secrets'taki şifreyle oluşturulur).
 
 ## Mobil uygulamayı çalıştırma
 
@@ -102,7 +122,7 @@ flutter run -d chrome
 
 Android emülatöründe çalıştırmak için `flutter run` yeterli.
 
-Kullanılan paketler: `dio` (API istekleri), `go_router` (ekranlar arası geçiş).
+Kullanılan paketler: `dio` (API istekleri), `go_router` (ekranlar arası geçiş), `flutter_secure_storage` (token'ın güvenli saklanması).
 
 ### API adresinin ayarlanması
 
@@ -118,17 +138,22 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 | Klasör | İçerik |
 |---|---|
 | `lib/ayarlar` | API adresi |
-| `lib/modeller` | Berber, CalismaSaati, Hizmet sınıfları (JSON'dan okuma) |
-| `lib/servisler` | `ApiServisi`: dio ile API'ye istek atan tek sınıf |
+| `lib/modeller` | Berber, CalismaSaati, Hizmet, Kullanici sınıfları (JSON'dan okuma) |
+| `lib/servisler` | `ApiServisi`: dio ile API'ye istek atan tek sınıf, token'ı her isteğe ekler. `OturumServisi`: giriş yapan kullanıcı ve token'ın saklanması |
+| `lib/dogrulama` | Form kuralları (API'deki kurallarla aynı) |
 | `lib/yonlendirme` | go_router ile ekran adresleri |
-| `lib/ekranlar` | Karşılama, berber listesi, berber detayı |
+| `lib/ekranlar` | Karşılama, giriş, kayıt, profil, kullanıcılar, berber listesi, berber detayı |
 | `lib/bilesenler` | Ortak parçalar (hata kutusu) |
 
 ### Ekranlar ve adresleri
 
 | Adres | Ekran |
 |---|---|
-| `/` | Karşılama |
+| `/` | Karşılama (giriş yapıldıysa "Hoş geldin" ve Profilim) |
+| `/giris` | Giriş formu |
+| `/kayit` | Kayıt formu (ad soyad, e-posta, telefon, şifre, şifre tekrar) |
+| `/profil` | Profil ve çıkış (giriş gerekli) |
+| `/profil/kullanicilar` | Kayıtlı kullanıcılar (sadece Admin) |
 | `/berberler` | Aktif berberlerin listesi (`GET /api/Berberler`) |
 | `/berberler/{id}` | Berber detayı, çalışma saatleri ve hizmetler (`GET /api/Berberler/{id}`, `GET /api/Hizmetler`) |
 
@@ -138,3 +163,4 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 - [x] 2. hafta: Veritabanı tasarımı, EF Core varlık sınıfları ve ilişkiler, ilk migration, örnek veriler, user-secrets
 - [x] 3. hafta: Berber ve Hizmet için tam CRUD, DTO ve veri doğrulama
 - [x] 4. hafta: Flutter klasör yapısı, model sınıfları, API servis katmanı (dio), go_router, berber listesi ve detay ekranları
+- [x] 5. hafta: Kayıt ve giriş uç noktaları, şifre hash, JWT, Admin/Müşteri rolleri. Flutter giriş, kayıt ve profil ekranları, form doğrulama, token'ın güvenli saklanması
