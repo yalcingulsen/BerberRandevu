@@ -3,12 +3,49 @@ import 'package:dio/dio.dart';
 import '../ayarlar/api_ayarlari.dart';
 import '../modeller/berber.dart';
 import '../modeller/hizmet.dart';
+import '../modeller/kullanici.dart';
+
+// Giriş ve kayıttan dönen cevap: token + kullanıcı
+class TokenCevabi {
+  final String token;
+  final Kullanici kullanici;
+  const TokenCevabi(this.token, this.kullanici);
+
+  factory TokenCevabi.fromJson(Map<String, dynamic> json) => TokenCevabi(
+    json['token'] as String,
+    Kullanici.fromJson(json['kullanici'] as Map<String, dynamic>),
+  );
+}
+
+// API "401: giriş gerekli" dediğinde fırlatılır
+class YetkisizHatasi implements Exception {
+  final String mesaj;
+  YetkisizHatasi(this.mesaj);
+  @override
+  String toString() => mesaj;
+}
 
 // Uygulamanın API ile konuştuğu tek yer.
 // Ekranlar doğrudan dio kullanmaz, bu sınıfı kullanır.
 class ApiServisi {
-  ApiServisi._();
+  ApiServisi._() {
+    // Her isteğe, giriş yapılmışsa token eklenir:
+    // Authorization: Bearer <token>
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (istek, devam) {
+          if (token != null) {
+            istek.headers['Authorization'] = 'Bearer $token';
+          }
+          devam.next(istek);
+        },
+      ),
+    );
+  }
   static final ApiServisi instance = ApiServisi._();
+
+  // Giriş yapınca OturumServisi burayı doldurur, çıkışta boşaltır
+  String? token;
 
   final Dio _dio = Dio(
     BaseOptions(
@@ -18,38 +55,78 @@ class ApiServisi {
     ),
   );
 
-  Future<List<Berber>> berberleriGetir() async {
+  Future<T> _istek<T>(Future<T> Function() islem) async {
     try {
-      final cevap = await _dio.get('/api/Berberler');
-      final liste = cevap.data as List<dynamic>;
-      return liste
-          .map((j) => Berber.fromJson(j as Map<String, dynamic>))
-          .toList();
+      return await islem();
     } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        throw YetkisizHatasi(_hataMesaji(e));
+      }
       throw Exception(_hataMesaji(e));
     }
   }
 
-  Future<Berber> berberGetir(int id) async {
-    try {
-      final cevap = await _dio.get('/api/Berberler/$id');
-      return Berber.fromJson(cevap.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw Exception(_hataMesaji(e));
-    }
-  }
+  // ---- Berberler ve hizmetler ----
 
-  Future<List<Hizmet>> hizmetleriGetir() async {
-    try {
-      final cevap = await _dio.get('/api/Hizmetler');
-      final liste = cevap.data as List<dynamic>;
-      return liste
-          .map((j) => Hizmet.fromJson(j as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (e) {
-      throw Exception(_hataMesaji(e));
-    }
-  }
+  Future<List<Berber>> berberleriGetir() => _istek(() async {
+    final cevap = await _dio.get('/api/Berberler');
+    return (cevap.data as List<dynamic>)
+        .map((j) => Berber.fromJson(j as Map<String, dynamic>))
+        .toList();
+  });
+
+  Future<Berber> berberGetir(int id) => _istek(() async {
+    final cevap = await _dio.get('/api/Berberler/$id');
+    return Berber.fromJson(cevap.data as Map<String, dynamic>);
+  });
+
+  Future<List<Hizmet>> hizmetleriGetir() => _istek(() async {
+    final cevap = await _dio.get('/api/Hizmetler');
+    return (cevap.data as List<dynamic>)
+        .map((j) => Hizmet.fromJson(j as Map<String, dynamic>))
+        .toList();
+  });
+
+  // ---- Giriş, kayıt, kullanıcı ----
+
+  Future<TokenCevabi> girisYap(String email, String sifre) => _istek(() async {
+    final cevap = await _dio.post(
+      '/api/Auth/giris',
+      data: {'email': email, 'sifre': sifre},
+    );
+    return TokenCevabi.fromJson(cevap.data as Map<String, dynamic>);
+  });
+
+  Future<TokenCevabi> kayitOl({
+    required String adSoyad,
+    required String email,
+    required String sifre,
+    String? telefon,
+  }) => _istek(() async {
+    final cevap = await _dio.post(
+      '/api/Auth/kayit',
+      data: {
+        'adSoyad': adSoyad,
+        'email': email,
+        'sifre': sifre,
+        'telefon': telefon,
+      },
+    );
+    return TokenCevabi.fromJson(cevap.data as Map<String, dynamic>);
+  });
+
+  Future<Kullanici> ben() => _istek(() async {
+    final cevap = await _dio.get('/api/Auth/ben');
+    return Kullanici.fromJson(cevap.data as Map<String, dynamic>);
+  });
+
+  // Sadece Admin girebilir (müşteri gelirse API 403 döner)
+  Future<List<Kullanici>> kullanicilariGetir() => _istek(() async {
+    final cevap = await _dio.get('/api/Kullanicilar');
+    return (cevap.data as List<dynamic>)
+        .map((j) => Kullanici.fromJson(j as Map<String, dynamic>))
+        .toList();
+  });
 
   // Teknik hatayı kullanıcının anlayacağı Türkçe cümleye çevirir
   String _hataMesaji(DioException e) {
@@ -61,6 +138,15 @@ class ApiServisi {
     if (veri is Map && veri['mesaj'] != null) {
       return veri['mesaj'].toString();
     }
+    // Doğrulama hatası (400): API hangi alanın neden hatalı olduğunu yollar
+    if (veri is Map && veri['errors'] is Map) {
+      final mesajlar = (veri['errors'] as Map).values
+          .expand((m) => m is List ? m : [m])
+          .map((m) => m.toString());
+      return mesajlar.join('\n');
+    }
+    if (cevap.statusCode == 401) return 'Lütfen tekrar giriş yapın.';
+    if (cevap.statusCode == 403) return 'Bu sayfaya sadece yönetici girebilir.';
     return 'Bir hata oluştu (kod ${cevap.statusCode}).';
   }
 }

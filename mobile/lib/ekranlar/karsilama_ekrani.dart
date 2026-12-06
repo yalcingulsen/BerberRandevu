@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../servisler/oturum_servisi.dart';
+
 class KarsilamaEkrani extends StatelessWidget {
   const KarsilamaEkrani({super.key});
 
@@ -30,9 +32,8 @@ class KarsilamaEkrani extends StatelessWidget {
                   const SizedBox(height: 24),
                   Text(
                     'Berber Randevu',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -47,6 +48,47 @@ class KarsilamaEkrani extends StatelessWidget {
                       icon: const Icon(Icons.people),
                       label: const Text('Berberleri Gör'),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Giriş yapılınca bu kısım kendiliğinden değişir
+                  ListenableBuilder(
+                    listenable: OturumServisi.instance,
+                    builder: (context, _) {
+                      final k = OturumServisi.instance.kullanici;
+                      if (k == null) {
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => context.go('/giris'),
+                                child: const Text('Giriş Yap'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => context.go('/kayit'),
+                                child: const Text('Kayıt Ol'),
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          Text('Hoş geldin, ${k.adSoyad}'),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => context.go('/profil'),
+                              icon: const Icon(Icons.person),
+                              label: const Text('Profilim'),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
