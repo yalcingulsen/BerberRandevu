@@ -67,8 +67,11 @@ public class BerberDbContext : DbContext
                 .HasForeignKey(r => r.HizmetId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Aynı berbere, aynı gün ve saatte iki randevu verilemez
-            e.HasIndex(r => new { r.BerberId, r.Tarih, r.BaslangicSaati }).IsUnique();
+            // Aynı berbere, aynı gün ve saatte iki randevu verilemez.
+            // İptal edilen randevular sayılmaz, o saat başkası tarafından tekrar alınabilir.
+            e.HasIndex(r => new { r.BerberId, r.Tarih, r.BaslangicSaati })
+                .IsUnique()
+                .HasFilter("[Durum] <> 'Iptal'");
         });
 
         // Yorumlar: kullanıcı ve berbere bağlı (çok-bir)

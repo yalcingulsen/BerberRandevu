@@ -398,7 +398,8 @@ namespace BerberRandevu.Api.Migrations
                     b.HasIndex("KullaniciId");
 
                     b.HasIndex("BerberId", "Tarih", "BaslangicSaati")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Durum] <> 'Iptal'");
 
                     b.ToTable("Randevular");
                 });

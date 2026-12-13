@@ -93,6 +93,10 @@ Veritabanı kontrolü: `GET /api/Saglik/veritabani` her tablodaki kayıt sayıs�
 | POST | `/api/Auth/giris` | E-posta ve şifreyle giriş, token döner |
 | GET | `/api/Auth/ben` | Token sahibinin bilgileri (giriş gerekli) |
 | GET | `/api/Kullanicilar` | Tüm kullanıcılar (sadece Admin) |
+| GET | `/api/Randevular/bos-saatler?berberId=1&hizmetId=1&tarih=2026-12-15` | Seçilen gün için boş saatler (giriş gerekmez) |
+| POST | `/api/Randevular` | Randevu alır (giriş gerekli) |
+| GET | `/api/Randevular/benim` | Giriş yapan kullanıcının randevuları |
+| PUT | `/api/Randevular/{id}/iptal` | Randevuyu iptal eder (sahibi veya Admin) |
 | GET | `/api/Saglik` | API çalışıyor mu |
 | GET | `/api/Saglik/veritabani` | Veritabanı bağlantısı ve kayıt sayıları |
 
@@ -102,6 +106,14 @@ Ekleme ve güncellemede veriler DTO sınıflarıyla alınır (`api/Dtos`) ve Dat
 
 - Berber: ad soyad zorunlu (3-100 karakter), telefon `0555 111 22 33` biçiminde, fotoğraf adresi geçerli bir bağlantı
 - Hizmet: ad zorunlu (2-100 karakter), süre 5-240 dakika, fiyat 1-10000 TL
+
+### Randevu kuralları
+
+- Boş saatler berberin o günkü çalışma saatlerine göre 30 dakikada bir listelenir (09:00, 09:30, ...). Hizmetin süresi kapanış saatini geçiyorsa o saat gösterilmez.
+- **Çakışma kontrolü:** Yeni randevunun başlangıç-bitiş aralığı, o berberin o günkü iptal edilmemiş bir randevusuyla üst üste biniyorsa API `409 Conflict` döner. Örnek: 10:00'da 45 dakikalık "Saç + Sakal" varsa 10:30'a randevu alınamaz, 11:00'e alınabilir.
+- Geçmiş bir saate ve çalışma saatleri dışına randevu alınamaz (`400`).
+- İptal edilen randevu silinmez, durumu `Iptal` olur ve o saat tekrar boşa çıkar. Sadece gelecekteki `Bekliyor`/`Onaylandi` randevular iptal edilebilir. Müşteri sadece kendi randevusunu iptal edebilir.
+- Veritabanında aynı berber, gün ve saat için tekil (unique) indeks var. İptal edilenler bu indekse dahil değil (`RandevuIptalIndeksi` migration'ı).
 
 ### Giriş, JWT ve roller
 
@@ -137,25 +149,27 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 
 | Klasör | İçerik |
 |---|---|
-| `lib/ayarlar` | API adresi |
-| `lib/modeller` | Berber, CalismaSaati, Hizmet, Kullanici sınıfları (JSON'dan okuma) |
+| `lib/ayarlar` | API adresi, Türkçe tarih yazımı |
+| `lib/modeller` | Berber, CalismaSaati, Hizmet, Kullanici, Randevu sınıfları (JSON'dan okuma) |
 | `lib/servisler` | `ApiServisi`: dio ile API'ye istek atan tek sınıf, token'ı her isteğe ekler. `OturumServisi`: giriş yapan kullanıcı ve token'ın saklanması |
 | `lib/dogrulama` | Form kuralları (API'deki kurallarla aynı) |
 | `lib/yonlendirme` | go_router ile ekran adresleri |
-| `lib/ekranlar` | Karşılama, giriş, kayıt, profil, kullanıcılar, berber listesi, berber detayı |
+| `lib/ekranlar` | Karşılama, giriş, kayıt, profil, kullanıcılar, berber listesi, berber detayı, randevu al, randevularım |
 | `lib/bilesenler` | Ortak parçalar (hata kutusu) |
 
 ### Ekranlar ve adresleri
 
 | Adres | Ekran |
 |---|---|
-| `/` | Karşılama (giriş yapıldıysa "Hoş geldin" ve Profilim) |
+| `/` | Karşılama (giriş yapıldıysa "Hoş geldin", Randevularım ve Profilim) |
 | `/giris` | Giriş formu |
 | `/kayit` | Kayıt formu (ad soyad, e-posta, telefon, şifre, şifre tekrar) |
 | `/profil` | Profil ve çıkış (giriş gerekli) |
 | `/profil/kullanicilar` | Kayıtlı kullanıcılar (sadece Admin) |
 | `/berberler` | Aktif berberlerin listesi (`GET /api/Berberler`) |
 | `/berberler/{id}` | Berber detayı, çalışma saatleri ve hizmetler (`GET /api/Berberler/{id}`, `GET /api/Hizmetler`) |
+| `/berberler/{id}/randevu` | Randevu alma: berber, hizmet, gün (önümüzdeki 14 gün) ve boş saat seçimi (giriş gerekli) |
+| `/randevularim` | Kullanıcının randevuları ve iptal (giriş gerekli) |
 
 ## Haftalık ilerleme
 
@@ -164,3 +178,4 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 - [x] 3. hafta: Berber ve Hizmet için tam CRUD, DTO ve veri doğrulama
 - [x] 4. hafta: Flutter klasör yapısı, model sınıfları, API servis katmanı (dio), go_router, berber listesi ve detay ekranları
 - [x] 5. hafta: Kayıt ve giriş uç noktaları, şifre hash, JWT, Admin/Müşteri rolleri. Flutter giriş, kayıt ve profil ekranları, form doğrulama, token'ın güvenli saklanması
+- [x] 6. hafta: Randevu uç noktaları (boş saatler, çakışma kontrolü, iptal). Flutter randevu alma ve Randevularım ekranları
