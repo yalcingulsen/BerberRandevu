@@ -7,6 +7,8 @@ import '../ekranlar/karsilama_ekrani.dart';
 import '../ekranlar/kayit_ekrani.dart';
 import '../ekranlar/kullanicilar_ekrani.dart';
 import '../ekranlar/profil_ekrani.dart';
+import '../ekranlar/randevu_al_ekrani.dart';
+import '../ekranlar/randevularim_ekrani.dart';
 import '../servisler/oturum_servisi.dart';
 
 // Uygulamadaki tüm ekranların adresleri burada.
@@ -16,6 +18,8 @@ import '../servisler/oturum_servisi.dart';
 //   /profil/kullanicilar    kullanıcı listesi (sadece Admin)
 //   /berberler              berber listesi
 //   /berberler/3            3 numaralı berberin detayı
+//   /berberler/3/randevu    3 numaralı berberden randevu alma (giriş gerekli)
+//   /randevularim           kullanıcının randevuları (giriş gerekli)
 final yonlendirici = GoRouter(
   initialLocation: '/',
   // Giriş/çıkış olunca yönlendirme kuralları tekrar çalışır
@@ -24,8 +28,12 @@ final yonlendirici = GoRouter(
     final oturum = OturumServisi.instance;
     final adres = state.matchedLocation;
 
-    // Giriş yapmadan profile girilmez
-    if (adres.startsWith('/profil') && !oturum.girisYapildi) {
+    // Giriş yapmadan profile, randevu almaya ve randevulara girilmez
+    final girisGerekli =
+        adres.startsWith('/profil') ||
+        adres.startsWith('/randevularim') ||
+        adres.endsWith('/randevu');
+    if (girisGerekli && !oturum.girisYapildi) {
       return '/giris';
     }
     // Admin olmayan kullanıcı listesine girmez
@@ -72,8 +80,22 @@ final yonlendirici = GoRouter(
                 final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
                 return BerberDetayEkrani(berberId: id);
               },
+              routes: [
+                GoRoute(
+                  path: 'randevu',
+                  builder: (context, state) {
+                    final id =
+                        int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+                    return RandevuAlEkrani(berberId: id);
+                  },
+                ),
+              ],
             ),
           ],
+        ),
+        GoRoute(
+          path: 'randevularim',
+          builder: (context, state) => const RandevularimEkrani(),
         ),
       ],
     ),

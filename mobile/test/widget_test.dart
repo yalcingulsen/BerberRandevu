@@ -5,7 +5,9 @@ import 'package:berber_randevu/dogrulama/form_kurallari.dart';
 import 'package:berber_randevu/main.dart';
 import 'package:berber_randevu/modeller/berber.dart';
 import 'package:berber_randevu/modeller/hizmet.dart';
+import 'package:berber_randevu/ayarlar/tarih_yazisi.dart';
 import 'package:berber_randevu/modeller/kullanici.dart';
+import 'package:berber_randevu/modeller/randevu.dart';
 
 void main() {
   testWidgets('Karşılama ekranı açılıyor', (tester) async {
@@ -76,5 +78,27 @@ void main() {
       'fiyat': 250,
     });
     expect(hizmet.fiyatYazisi, '250 TL');
+  });
+
+  test('Randevu JSON\'dan okunuyor', () {
+    final r = Randevu.fromJson({
+      'id': 5,
+      'berberId': 1,
+      'berberAdi': 'Ahmet Usta',
+      'hizmetId': 3,
+      'hizmetAdi': 'Saç + Sakal',
+      'sureDakika': 45,
+      'fiyat': 400,
+      'tarih': '2026-12-14',
+      'baslangicSaati': '10:00',
+      'bitisSaati': '10:45',
+      'durum': 'Iptal',
+      'not': null,
+      'iptalEdilebilir': false,
+    });
+    expect(r.iptalMi, isTrue);
+    expect(r.durumYazisi, 'İptal edildi');
+    expect(TarihYazisi.uzun(r.tarih), '14 Aralık Pazartesi');
+    expect(TarihYazisi.api(r.tarih), '2026-12-14');
   });
 }

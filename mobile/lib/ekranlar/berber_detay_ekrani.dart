@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../bilesenler/hata_gorunumu.dart';
 import '../modeller/berber.dart';
@@ -30,12 +31,9 @@ class _BerberDetayEkraniState extends State<BerberDetayEkrani> {
     return (await berber, await hizmetler);
   }
 
+  // Giriş yapılmadıysa yönlendirici önce giriş ekranına götürür
   void _randevuAlTiklandi() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Randevu alma ekranı sonraki haftalarda eklenecek.'),
-      ),
-    );
+    context.go('/berberler/${widget.berberId}/randevu');
   }
 
   @override
@@ -83,7 +81,9 @@ class _BerberDetayEkraniState extends State<BerberDetayEkrani> {
             Text(
               berber.adSoyad,
               textAlign: TextAlign.center,
-              style: yazilar.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: yazilar.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             if (berber.uzmanlik != null)
               Text(berber.uzmanlik!, textAlign: TextAlign.center),

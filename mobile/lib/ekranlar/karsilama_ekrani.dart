@@ -81,6 +81,15 @@ class KarsilamaEkrani extends StatelessWidget {
                           SizedBox(
                             width: double.infinity,
                             child: OutlinedButton.icon(
+                              onPressed: () => context.go('/randevularim'),
+                              icon: const Icon(Icons.event_note),
+                              label: const Text('Randevularım'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
                               onPressed: () => context.go('/profil'),
                               icon: const Icon(Icons.person),
                               label: const Text('Profilim'),

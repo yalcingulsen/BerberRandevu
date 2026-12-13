@@ -4,6 +4,7 @@ import '../ayarlar/api_ayarlari.dart';
 import '../modeller/berber.dart';
 import '../modeller/hizmet.dart';
 import '../modeller/kullanici.dart';
+import '../modeller/randevu.dart';
 
 // Giriş ve kayıttan dönen cevap: token + kullanıcı
 class TokenCevabi {
@@ -126,6 +127,57 @@ class ApiServisi {
     return (cevap.data as List<dynamic>)
         .map((j) => Kullanici.fromJson(j as Map<String, dynamic>))
         .toList();
+  });
+
+  // ---- Randevular ----
+
+  // Seçilen berber, hizmet ve gün için boş saatler: ["09:00", "09:30", ...]
+  Future<List<String>> bosSaatleriGetir({
+    required int berberId,
+    required int hizmetId,
+    required String tarih,
+  }) => _istek(() async {
+    final cevap = await _dio.get(
+      '/api/Randevular/bos-saatler',
+      queryParameters: {
+        'berberId': berberId,
+        'hizmetId': hizmetId,
+        'tarih': tarih,
+      },
+    );
+    return (cevap.data as List<dynamic>).map((s) => s as String).toList();
+  });
+
+  Future<Randevu> randevuAl({
+    required int berberId,
+    required int hizmetId,
+    required String tarih,
+    required String saat,
+    String? not,
+  }) => _istek(() async {
+    final cevap = await _dio.post(
+      '/api/Randevular',
+      data: {
+        'berberId': berberId,
+        'hizmetId': hizmetId,
+        'tarih': tarih,
+        'saat': saat,
+        'not': not,
+      },
+    );
+    return Randevu.fromJson(cevap.data as Map<String, dynamic>);
+  });
+
+  Future<List<Randevu>> randevularimiGetir() => _istek(() async {
+    final cevap = await _dio.get('/api/Randevular/benim');
+    return (cevap.data as List<dynamic>)
+        .map((j) => Randevu.fromJson(j as Map<String, dynamic>))
+        .toList();
+  });
+
+  Future<Randevu> randevuIptalEt(int id) => _istek(() async {
+    final cevap = await _dio.put('/api/Randevular/$id/iptal');
+    return Randevu.fromJson(cevap.data as Map<String, dynamic>);
   });
 
   // Teknik hatayı kullanıcının anlayacağı Türkçe cümleye çevirir
