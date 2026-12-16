@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BerberRandevu.Api.Models;
 
 namespace BerberRandevu.Api.Dtos;
 
@@ -29,6 +30,8 @@ public class RandevuDto
     public int Id { get; set; }
     public int BerberId { get; set; }
     public string BerberAdi { get; set; } = string.Empty;
+    // Sadece Admin listesinde dolu gelir
+    public string? MusteriAdi { get; set; }
     public int HizmetId { get; set; }
     public string HizmetAdi { get; set; } = string.Empty;
     public int SureDakika { get; set; }
@@ -39,4 +42,11 @@ public class RandevuDto
     public string Durum { get; set; } = string.Empty;
     public string? Not { get; set; }
     public bool IptalEdilebilir { get; set; }
+}
+
+// Admin'in randevu durumunu değiştirirken gönderdiği bilgi: { "durum": "Onaylandi" }
+public class DurumDegistirDto
+{
+    [Required(ErrorMessage = "Durum seçilmedi.")]
+    public RandevuDurumu? Durum { get; set; }
 }

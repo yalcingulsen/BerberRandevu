@@ -1,6 +1,7 @@
 using BerberRandevu.Api.Data;
 using BerberRandevu.Api.Dtos;
 using BerberRandevu.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,7 @@ namespace BerberRandevu.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+// Listeleme herkese açık. Ekleme, güncelleme ve silme sadece Admin (7. hafta).
 public class BerberlerController : ControllerBase
 {
     private readonly BerberDbContext _db;
@@ -77,6 +79,7 @@ public class BerberlerController : ControllerBase
     }
 
     // EKLE: yeni berbere Pazartesi-Cumartesi 09:00-19:00 çalışma saati de eklenir
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<BerberDto>> Create(BerberKaydetDto dto)
     {
@@ -106,6 +109,7 @@ public class BerberlerController : ControllerBase
     }
 
     // GÜNCELLE
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<ActionResult<BerberDto>> Update(int id, BerberKaydetDto dto)
     {
@@ -126,6 +130,7 @@ public class BerberlerController : ControllerBase
     }
 
     // SİL: randevusu olan berber silinmez, randevu geçmişi kaybolmasın
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {

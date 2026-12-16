@@ -10,6 +10,7 @@ namespace BerberRandevu.Api.Controllers;
 
 // Randevu işlemleri. Boş saatlere herkes bakabilir,
 // randevu almak, listelemek ve iptal etmek için giriş gerekir.
+// Tüm randevuları görmek ve durum değiştirmek sadece Admin'e açık.
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
@@ -194,6 +195,81 @@ public class RandevularController : ControllerBase
         return Ok(DtoyaCevir(randevu));
     }
 
+    // ---- 7. hafta: Admin işlemleri ----
+
+    // TÜM RANDEVULAR (sadece Admin): istenirse duruma göre süzülür, ör. ?durum=Bekliyor
+    [Authorize(Roles = "Admin")]
+    [HttpGet]
+    public async Task<ActionResult<List<RandevuDto>>> Tumu([FromQuery] RandevuDurumu? durum)
+    {
+        var sorgu = _db.Randevular
+            .Include(r => r.Berber)
+            .Include(r => r.Hizmet)
+            .Include(r => r.Kullanici)
+            .AsQueryable();
+
+        if (durum != null)
+        {
+            sorgu = sorgu.Where(r => r.Durum == durum);
+        }
+
+        var randevular = await sorgu
+            .OrderByDescending(r => r.Tarih)
+            .ThenByDescending(r => r.BaslangicSaati)
+            .ToListAsync();
+
+        return Ok(randevular.Select(DtoyaCevir));
+    }
+
+    // DURUM DEĞİŞTİR (sadece Admin): Bekliyor -> Onaylandi -> Tamamlandi, ya da Iptal
+    [Authorize(Roles = "Admin")]
+    [HttpPut("{id}/durum")]
+    public async Task<ActionResult<RandevuDto>> DurumDegistir(int id, DurumDegistirDto dto)
+    {
+        var randevu = await _db.Randevular
+            .Include(r => r.Berber)
+            .Include(r => r.Hizmet)
+            .Include(r => r.Kullanici)
+            .FirstOrDefaultAsync(r => r.Id == id);
+        if (randevu == null)
+        {
+            return NotFound(new { mesaj = "Randevu bulunamadı." });
+        }
+
+        var yeniDurum = dto.Durum!.Value;
+        if (!GecisUygunMu(randevu.Durum, yeniDurum))
+        {
+            return BadRequest(new
+            {
+                mesaj = $"Randevu \"{DurumAdi(randevu.Durum)}\" durumundayken \"{DurumAdi(yeniDurum)}\" yapılamaz."
+            });
+        }
+
+        randevu.Durum = yeniDurum;
+        await _db.SaveChangesAsync();
+        return Ok(DtoyaCevir(randevu));
+    }
+
+    // Hangi durumdan hangisine geçilebilir?
+    // İptal edilen ve tamamlanan randevu bir daha değişmez.
+    private static bool GecisUygunMu(RandevuDurumu eski, RandevuDurumu yeni) => (eski, yeni) switch
+    {
+        (RandevuDurumu.Bekliyor, RandevuDurumu.Onaylandi) => true,
+        (RandevuDurumu.Bekliyor, RandevuDurumu.Iptal) => true,
+        (RandevuDurumu.Onaylandi, RandevuDurumu.Tamamlandi) => true,
+        (RandevuDurumu.Onaylandi, RandevuDurumu.Iptal) => true,
+        _ => false
+    };
+
+    private static string DurumAdi(RandevuDurumu d) => d switch
+    {
+        RandevuDurumu.Bekliyor => "Bekliyor",
+        RandevuDurumu.Onaylandi => "Onaylandı",
+        RandevuDurumu.Iptal => "İptal",
+        RandevuDurumu.Tamamlandi => "Tamamlandı",
+        _ => d.ToString()
+    };
+
     // O gün o berberin iptal edilmemiş randevularının başlangıç-bitiş saatleri
     private async Task<List<(TimeOnly Baslangic, TimeOnly Bitis)>> DoluAraliklariGetir(int berberId, DateOnly tarih)
     {
@@ -221,6 +297,7 @@ public class RandevularController : ControllerBase
         Id = r.Id,
         BerberId = r.BerberId,
         BerberAdi = r.Berber?.AdSoyad ?? string.Empty,
+        MusteriAdi = r.Kullanici?.AdSoyad,
         HizmetId = r.HizmetId,
         HizmetAdi = r.Hizmet?.Ad ?? string.Empty,
         SureDakika = r.Hizmet?.SureDakika ?? 0,

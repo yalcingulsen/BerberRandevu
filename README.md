@@ -81,14 +81,14 @@ Veritabanı kontrolü: `GET /api/Saglik/veritabani` her tablodaki kayıt sayıs�
 |---|---|---|
 | GET | `/api/Berberler` | Aktif berberleri listeler (`?tumu=true` ile pasifler de gelir) |
 | GET | `/api/Berberler/{id}` | Tek berberi çalışma saatleriyle getirir |
-| POST | `/api/Berberler` | Berber ekler (Pzt-Cmt 09:00-19:00 çalışma saatleri otomatik eklenir) |
-| PUT | `/api/Berberler/{id}` | Berberi günceller |
-| DELETE | `/api/Berberler/{id}` | Berberi siler (randevusu varsa 409 döner) |
+| POST | `/api/Berberler` | Berber ekler (Pzt-Cmt 09:00-19:00 çalışma saatleri otomatik eklenir) (sadece Admin) |
+| PUT | `/api/Berberler/{id}` | Berberi günceller (sadece Admin) |
+| DELETE | `/api/Berberler/{id}` | Berberi siler, randevusu varsa 409 döner (sadece Admin) |
 | GET | `/api/Hizmetler` | Hizmetleri listeler |
 | GET | `/api/Hizmetler/{id}` | Tek hizmeti getirir |
-| POST | `/api/Hizmetler` | Hizmet ekler (aynı adla ikinci hizmet eklenemez) |
-| PUT | `/api/Hizmetler/{id}` | Hizmeti günceller |
-| DELETE | `/api/Hizmetler/{id}` | Hizmeti siler (randevuda kullanıldıysa 409 döner) |
+| POST | `/api/Hizmetler` | Hizmet ekler, aynı adla ikinci hizmet eklenemez (sadece Admin) |
+| PUT | `/api/Hizmetler/{id}` | Hizmeti günceller (sadece Admin) |
+| DELETE | `/api/Hizmetler/{id}` | Hizmeti siler, randevuda kullanıldıysa 409 döner (sadece Admin) |
 | POST | `/api/Auth/kayit` | Yeni kullanıcı kaydı (her zaman Müşteri rolüyle), token döner |
 | POST | `/api/Auth/giris` | E-posta ve şifreyle giriş, token döner |
 | GET | `/api/Auth/ben` | Token sahibinin bilgileri (giriş gerekli) |
@@ -97,6 +97,8 @@ Veritabanı kontrolü: `GET /api/Saglik/veritabani` her tablodaki kayıt sayıs�
 | POST | `/api/Randevular` | Randevu alır (giriş gerekli) |
 | GET | `/api/Randevular/benim` | Giriş yapan kullanıcının randevuları |
 | PUT | `/api/Randevular/{id}/iptal` | Randevuyu iptal eder (sahibi veya Admin) |
+| GET | `/api/Randevular?durum=Bekliyor` | Tüm müşterilerin randevuları, müşteri adıyla. `durum` verilmezse hepsi (sadece Admin) |
+| PUT | `/api/Randevular/{id}/durum` | Randevu durumunu değiştirir, gövde: `{ "durum": "Onaylandi" }` (sadece Admin) |
 | GET | `/api/Saglik` | API çalışıyor mu |
 | GET | `/api/Saglik/veritabani` | Veritabanı bağlantısı ve kayıt sayıları |
 
@@ -113,6 +115,7 @@ Ekleme ve güncellemede veriler DTO sınıflarıyla alınır (`api/Dtos`) ve Dat
 - **Çakışma kontrolü:** Yeni randevunun başlangıç-bitiş aralığı, o berberin o günkü iptal edilmemiş bir randevusuyla üst üste biniyorsa API `409 Conflict` döner. Örnek: 10:00'da 45 dakikalık "Saç + Sakal" varsa 10:30'a randevu alınamaz, 11:00'e alınabilir.
 - Geçmiş bir saate ve çalışma saatleri dışına randevu alınamaz (`400`).
 - İptal edilen randevu silinmez, durumu `Iptal` olur ve o saat tekrar boşa çıkar. Sadece gelecekteki `Bekliyor`/`Onaylandi` randevular iptal edilebilir. Müşteri sadece kendi randevusunu iptal edebilir.
+- **Durum geçişleri (Admin):** `Bekliyor` → `Onaylandi` → `Tamamlandi`. `Bekliyor` ve `Onaylandi` randevu `Iptal` yapılabilir. `Iptal` ve `Tamamlandi` son durumdur, değiştirilemez (`400`).
 - Veritabanında aynı berber, gün ve saat için tekil (unique) indeks var. İptal edilenler bu indekse dahil değil (`RandevuIptalIndeksi` migration'ı).
 
 ### Giriş, JWT ve roller
@@ -121,6 +124,8 @@ Ekleme ve güncellemede veriler DTO sınıflarıyla alınır (`api/Dtos`) ve Dat
 - Giriş ve kayıttan sonra API 7 gün geçerli bir JWT döner. İçinde kullanıcı id'si, adı, e-postası ve rolü vardır.
 - Korunan uç noktalara istek atarken başlığa `Authorization: Bearer <token>` eklenir. Token yoksa `401`, rol yetmiyorsa `403` döner.
 - İki rol var: `Musteri` (kayıt olan herkes) ve `Admin` (açılışta user-secrets'taki şifreyle oluşturulur).
+- Berber ve hizmet listeleme herkese açık. Ekleme, güncelleme ve silme `[Authorize(Roles = "Admin")]` ile sadece Admin'e açık.
+- Swagger'da sağ üstteki **Authorize** düğmesine giriş cevabındaki token yapıştırılınca korunan uç noktalar Swagger'dan da denenebilir.
 
 ## Mobil uygulamayı çalıştırma
 
@@ -154,8 +159,8 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 | `lib/servisler` | `ApiServisi`: dio ile API'ye istek atan tek sınıf, token'ı her isteğe ekler. `OturumServisi`: giriş yapan kullanıcı ve token'ın saklanması |
 | `lib/dogrulama` | Form kuralları (API'deki kurallarla aynı) |
 | `lib/yonlendirme` | go_router ile ekran adresleri |
-| `lib/ekranlar` | Karşılama, giriş, kayıt, profil, kullanıcılar, berber listesi, berber detayı, randevu al, randevularım |
-| `lib/bilesenler` | Ortak parçalar (hata kutusu) |
+| `lib/ekranlar` | Karşılama, giriş, kayıt, profil, kullanıcılar, berber listesi, berber detayı, randevu al, randevularım, yönetim paneli, berber/hizmet yönetimi ve formları, randevu yönetimi |
+| `lib/bilesenler` | Ortak parçalar (hata kutusu, kısa mesaj, onay sorusu) |
 
 ### Ekranlar ve adresleri
 
@@ -170,6 +175,12 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 | `/berberler/{id}` | Berber detayı, çalışma saatleri ve hizmetler (`GET /api/Berberler/{id}`, `GET /api/Hizmetler`) |
 | `/berberler/{id}/randevu` | Randevu alma: berber, hizmet, gün (önümüzdeki 14 gün) ve boş saat seçimi (giriş gerekli) |
 | `/randevularim` | Kullanıcının randevuları ve iptal (giriş gerekli) |
+| `/yonetim` | Yönetim paneli: Berberler, Hizmetler, Randevular, Kullanıcılar (sadece Admin) |
+| `/yonetim/berberler` | Tüm berberler (pasifler dahil), ekle, düzenle, sil |
+| `/yonetim/berberler/yeni`, `/yonetim/berberler/{id}` | Berber ekleme ve düzenleme formu (ad soyad, uzmanlık, telefon, fotoğraf adresi, aktif) |
+| `/yonetim/hizmetler` | Hizmetler, ekle, düzenle, sil |
+| `/yonetim/hizmetler/yeni`, `/yonetim/hizmetler/{id}` | Hizmet ekleme ve düzenleme formu (ad, açıklama, süre, fiyat) |
+| `/yonetim/randevular` | Tüm randevular, duruma göre süzme, Onayla / Tamamlandı / İptal Et |
 
 ## Haftalık ilerleme
 
@@ -179,3 +190,4 @@ Uygulama hangisinde çalıştığını kendisi anlar ve doğru adresi seçer. Ch
 - [x] 4. hafta: Flutter klasör yapısı, model sınıfları, API servis katmanı (dio), go_router, berber listesi ve detay ekranları
 - [x] 5. hafta: Kayıt ve giriş uç noktaları, şifre hash, JWT, Admin/Müşteri rolleri. Flutter giriş, kayıt ve profil ekranları, form doğrulama, token'ın güvenli saklanması
 - [x] 6. hafta: Randevu uç noktaları (boş saatler, çakışma kontrolü, iptal). Flutter randevu alma ve Randevularım ekranları
+- [x] 7. hafta: Admin ekranları. Berber ve hizmet ekleme/düzenleme/silme mobilden, tüm randevuları görme ve durum değiştirme (onayla, tamamla, iptal). API'de yönetim uç noktaları sadece Admin'e açık, Swagger'a token girişi eklendi
