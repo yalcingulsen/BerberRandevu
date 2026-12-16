@@ -69,8 +69,12 @@ class ApiServisi {
 
   // ---- Berberler ve hizmetler ----
 
-  Future<List<Berber>> berberleriGetir() => _istek(() async {
-    final cevap = await _dio.get('/api/Berberler');
+  // tumu: true olunca pasif berberler de gelir (yönetim ekranı için)
+  Future<List<Berber>> berberleriGetir({bool tumu = false}) => _istek(() async {
+    final cevap = await _dio.get(
+      '/api/Berberler',
+      queryParameters: tumu ? {'tumu': true} : null,
+    );
     return (cevap.data as List<dynamic>)
         .map((j) => Berber.fromJson(j as Map<String, dynamic>))
         .toList();
@@ -87,6 +91,60 @@ class ApiServisi {
         .map((j) => Hizmet.fromJson(j as Map<String, dynamic>))
         .toList();
   });
+
+  Future<Hizmet> hizmetGetir(int id) => _istek(() async {
+    final cevap = await _dio.get('/api/Hizmetler/$id');
+    return Hizmet.fromJson(cevap.data as Map<String, dynamic>);
+  });
+
+  // ---- Yönetim (sadece Admin) ----
+  // Berber ve hizmet için: id yoksa ekle (POST), varsa güncelle (PUT)
+
+  Future<void> berberKaydet(int? id, Map<String, dynamic> bilgi) =>
+      _istek(() async {
+        if (id == null) {
+          await _dio.post('/api/Berberler', data: bilgi);
+        } else {
+          await _dio.put('/api/Berberler/$id', data: bilgi);
+        }
+      });
+
+  Future<void> berberSil(int id) =>
+      _istek(() => _dio.delete('/api/Berberler/$id'));
+
+  Future<void> hizmetKaydet(int? id, Map<String, dynamic> bilgi) =>
+      _istek(() async {
+        if (id == null) {
+          await _dio.post('/api/Hizmetler', data: bilgi);
+        } else {
+          await _dio.put('/api/Hizmetler/$id', data: bilgi);
+        }
+      });
+
+  Future<void> hizmetSil(int id) =>
+      _istek(() => _dio.delete('/api/Hizmetler/$id'));
+
+  // Bütün müşterilerin randevuları. durum verilirse sadece o durumdakiler.
+  Future<List<Randevu>> tumRandevulariGetir({String? durum}) =>
+      _istek(() async {
+        final cevap = await _dio.get(
+          '/api/Randevular',
+          queryParameters: durum == null ? null : {'durum': durum},
+        );
+        return (cevap.data as List<dynamic>)
+            .map((j) => Randevu.fromJson(j as Map<String, dynamic>))
+            .toList();
+      });
+
+  // durum: "Onaylandi", "Tamamlandi" ya da "Iptal"
+  Future<Randevu> randevuDurumDegistir(int id, String durum) =>
+      _istek(() async {
+        final cevap = await _dio.put(
+          '/api/Randevular/$id/durum',
+          data: {'durum': durum},
+        );
+        return Randevu.fromJson(cevap.data as Map<String, dynamic>);
+      });
 
   // ---- Giriş, kayıt, kullanıcı ----
 
@@ -198,7 +256,7 @@ class ApiServisi {
       return mesajlar.join('\n');
     }
     if (cevap.statusCode == 401) return 'Lütfen tekrar giriş yapın.';
-    if (cevap.statusCode == 403) return 'Bu sayfaya sadece yönetici girebilir.';
+    if (cevap.statusCode == 403) return 'Bu işlemi sadece yönetici yapabilir.';
     return 'Bir hata oluştu (kod ${cevap.statusCode}).';
   }
 }

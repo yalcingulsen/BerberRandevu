@@ -61,9 +61,9 @@ class ProfilEkrani extends StatelessWidget {
                     if (k.adminMi) ...[
                       const SizedBox(height: 16),
                       FilledButton.tonalIcon(
-                        onPressed: () => context.go('/profil/kullanicilar'),
-                        icon: const Icon(Icons.group),
-                        label: const Text('Kayıtlı Kullanıcılar'),
+                        onPressed: () => context.go('/yonetim'),
+                        icon: const Icon(Icons.admin_panel_settings),
+                        label: const Text('Yönetim Paneli'),
                       ),
                     ],
                     const SizedBox(height: 16),

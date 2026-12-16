@@ -78,6 +78,18 @@ class KarsilamaEkrani extends StatelessWidget {
                         children: [
                           Text('Hoş geldin, ${k.adSoyad}'),
                           const SizedBox(height: 8),
+                          // Sadece Admin görür
+                          if (k.adminMi) ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.tonalIcon(
+                                onPressed: () => context.go('/yonetim'),
+                                icon: const Icon(Icons.admin_panel_settings),
+                                label: const Text('Yönetim Paneli'),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           SizedBox(
                             width: double.infinity,
                             child: OutlinedButton.icon(

@@ -101,4 +101,39 @@ void main() {
     expect(TarihYazisi.uzun(r.tarih), '14 Aralık Pazartesi');
     expect(TarihYazisi.api(r.tarih), '2026-12-14');
   });
+
+  test('Yönetim formu kuralları', () {
+    expect(FormKurallari.hizmetAdi('S'), isNotNull);
+    expect(FormKurallari.hizmetAdi('Saç Boyama'), isNull);
+    expect(FormKurallari.sure('3'), isNotNull);
+    expect(FormKurallari.sure('abc'), isNotNull);
+    expect(FormKurallari.sure('60'), isNull);
+    expect(FormKurallari.fiyat('0'), isNotNull);
+    expect(FormKurallari.fiyat('250,50'), isNull);
+    expect(FormKurallari.sayiyaCevir('250,50'), 250.5);
+    expect(FormKurallari.fotoUrl(''), isNull);
+    expect(FormKurallari.fotoUrl('resim'), isNotNull);
+    expect(FormKurallari.fotoUrl('https://ornek.com/a.jpg'), isNull);
+  });
+
+  test('Yönetim listesindeki randevuda müşteri adı okunuyor', () {
+    final r = Randevu.fromJson({
+      'id': 7,
+      'berberId': 1,
+      'berberAdi': 'Ahmet Usta',
+      'musteriAdi': 'Yalçın Gülşen',
+      'hizmetId': 1,
+      'hizmetAdi': 'Saç Kesimi',
+      'sureDakika': 30,
+      'fiyat': 250,
+      'tarih': '2026-12-18',
+      'baslangicSaati': '11:00',
+      'bitisSaati': '11:30',
+      'durum': 'Onaylandi',
+      'not': null,
+      'iptalEdilebilir': true,
+    });
+    expect(r.musteriAdi, 'Yalçın Gülşen');
+    expect(r.durumYazisi, 'Onaylandı');
+  });
 }

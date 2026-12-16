@@ -2,6 +2,8 @@ class Randevu {
   final int id;
   final int berberId;
   final String berberAdi;
+  // Sadece yönetim ekranında dolu gelir
+  final String? musteriAdi;
   final int hizmetId;
   final String hizmetAdi;
   final int sureDakika;
@@ -17,6 +19,7 @@ class Randevu {
     required this.id,
     required this.berberId,
     required this.berberAdi,
+    this.musteriAdi,
     required this.hizmetId,
     required this.hizmetAdi,
     required this.sureDakika,
@@ -34,6 +37,7 @@ class Randevu {
       id: json['id'] as int,
       berberId: json['berberId'] as int,
       berberAdi: json['berberAdi'] as String,
+      musteriAdi: json['musteriAdi'] as String?,
       hizmetId: json['hizmetId'] as int,
       hizmetAdi: json['hizmetAdi'] as String,
       sureDakika: json['sureDakika'] as int,
